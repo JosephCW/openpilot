@@ -41,6 +41,17 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DriveNarrationVoice", {PERSISTENT | BACKUP, BOOL}},            // speak the captions aloud
     {"DriveNarrationGreeting", {PERSISTENT | BACKUP, BOOL}},         // time-of-day greeting at engage
     {"DriveNarrationTime", {PERSISTENT | BACKUP, BOOL}},             // say the time on the quarter hour
+    {"DriveNarrationLeadCar", {PERSISTENT | BACKUP, BOOL}},          // lead car: slowing/stopped/pulling away/moving/waiting/clear
+    {"DriveNarrationFollow", {PERSISTENT | BACKUP, BOOL}},           // follow distance: more room / closing the gap
+    {"DriveNarrationCutin", {PERSISTENT | BACKUP, BOOL}},            // car cutting in / merging in
+    {"DriveNarrationCurve", {PERSISTENT | BACKUP, BOOL}},            // curve ahead
+    {"DriveNarrationSpeedLimit", {PERSISTENT | BACKUP, BOOL}},       // speed limit: slowing to match
+    {"DriveNarrationStops", {PERSISTENT | BACKUP, BOOL}},            // stop signs, stopping ahead, green light
+    {"DriveNarrationSetSpeed", {PERSISTENT | BACKUP, BOOL}},         // set speed changes
+    {"DriveNarrationLanes", {PERSISTENT | BACKUP, BOOL}},            // lane lines faded
+    {"DriveNarrationEyes", {PERSISTENT | BACKUP, BOOL}},             // eyes on the road
+    {"DriveNarrationLaneNudge", {PERSISTENT | BACKUP, BOOL}},        // lane-change nudge prompt
+    {"DriveNarrationMode", {PERSISTENT | BACKUP, BOOL}},             // experimental / chill mode changes
     {"DriveNarrationGreetName", {PERSISTENT | BACKUP, BOOL}},        // greet by name
     {"DriveNarrationName", {PERSISTENT | BACKUP, STRING}},           // the name typed on the device
     {"DriveNarrationNameId", {PERSISTENT | BACKUP, INT}},            // or a name picked from narration_text.NAMES

@@ -55,6 +55,7 @@ class UIState(UIStateSP):
   def _initialize(self):
     UIStateSP.__init__(self)
     self.params = Params()
+    self._seed_narration_defaults()
     self.sm = messaging.SubMaster(
       [
         "modelV2",
@@ -158,6 +159,23 @@ class UIState(UIStateSP):
   @property
   def started_frame(self) -> int:
     return self._started_frame
+
+  def _seed_narration_defaults(self) -> None:
+    """Turn drive narration on out of the box, once per key: only keys never set are seeded, so a user's choice is kept.
+    Every key here is registered in common/params_keys.h (see mici/onroad/drive_narrator.py and the narration settings)."""
+    on = ["DriveNarration", "DriveNarrationVoice", "DriveNarrationGreeting", "DriveNarrationTime",
+          "DriveNarrationLaneNudge", "DriveNarrationMode", "DriveNarrationLeadCar", "DriveNarrationFollow",
+          "DriveNarrationCutin", "DriveNarrationCurve", "DriveNarrationSpeedLimit", "DriveNarrationStops",
+          "DriveNarrationSetSpeed", "DriveNarrationLanes", "DriveNarrationEyes"]
+    defaults = {k: b"1" for k in on}
+    defaults.update({"DriveNarrationGreetName": b"0", "DriveNarrationNameId": b"0",
+                     "DriveNarrationVolume": b"80", "DriveNarrationVoiceId": b"0"})
+    try:
+      for key, value in defaults.items():
+        if self.params.get(key) is None:
+          self.params.put(key, value)
+    except Exception:
+      pass
 
   def update(self) -> None:
     self.prime_state.start()  # start thread after manager forks ui

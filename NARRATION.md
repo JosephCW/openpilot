@@ -57,12 +57,21 @@ pre-rendered clips into its audio output, below any alert. The clips are plain m
 Until the clips are rendered, every line plays the **chime** instead, so it's never silent; once rendered, the words
 play with no restart.
 
-## Turning it on / making the voice
+## Settings
 
-Narration is **on by default** (seeded on first UI start). Params (all `DriveNarration*`): `DriveNarration` master,
-`DriveNarrationVoice`, `DriveNarrationGreeting`, `DriveNarrationTime`, `DriveNarrationVolume` (0–100, default 80),
-`DriveNarrationVoiceId` (0–3). There is no settings-page UI yet — toggle with `Params` over SSH, or add toggles to
-the mici settings pages.
+Settings → **narration** (microphone icon) has a toggle for each kind of line, so you can turn any of them on or off:
+
+- **drive narration** — master on/off
+- **speak aloud** — voice on/off (off: captions still show, silently)
+- **greeting at startup**, **say the time**
+- **lead car**, **following distance**, **cut-ins and merges**, **curves**, **speed limit**,
+  **stop signs and lights**, **set speed changes**, **lane lines faded**, **eyes on the road**,
+  **lane-change nudge**, **mode changes**
+- **voice** — pick voice A–D
+
+Turning a line off drops it entirely (not spoken and not shown). Everything is **on by default** (seeded at first UI
+start in `ui_state.py`). The backing params are the `DriveNarration*` keys in `common/params_keys.h`; you can also set
+them with `Params` over SSH. `DriveNarrationVolume` (0–100, default 80) has no on-screen control yet.
 
 To render the voice on the comma (online, ~80 MB one-time Piper download):
 

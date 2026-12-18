@@ -39,6 +39,21 @@ from openpilot.selfdrive.ui.audio_routing import line_seconds
 
 NARRATION_PARAM = "DriveNarration"
 
+# each on/off toggle (a param) covers a group of related lines. Non-driving lines (greeting, time, lane-change nudge,
+# mode changes) have their own params, checked where they're said. Msg.NONE and Msg.PLANTED are never gated here.
+CATEGORY = {
+  "DriveNarrationLeadCar":    (Msg.SLOWING, Msg.STOPPING, Msg.PULLING_AWAY, Msg.GOING, Msg.WAITING, Msg.ROAD_CLEAR),
+  "DriveNarrationFollow":     (Msg.MORE_ROOM, Msg.LESS_ROOM),
+  "DriveNarrationCutin":      (Msg.CUT_IN, Msg.MERGING),
+  "DriveNarrationCurve":      (Msg.CURVE,),
+  "DriveNarrationSpeedLimit": (Msg.SPEED_LIMIT,),
+  "DriveNarrationStops":      (Msg.STOP_SIGN, Msg.STOP_AHEAD, Msg.SIGN_GO, Msg.GREEN_LIGHT),
+  "DriveNarrationSetSpeed":   (Msg.SET_SPEED_UP, Msg.SET_SPEED_DOWN),
+  "DriveNarrationLanes":      (Msg.LANES_FADED,),
+  "DriveNarrationEyes":       (Msg.EYES,),
+}
+MSG_PARAM = {msg: param for param, msgs in CATEGORY.items() for msg in msgs}
+
 
 def clock_now(tz=None) -> datetime | None:
   """Device local time for the greeting and the spoken time, from the system clock (set by timed from GPS / NTP).
@@ -473,21 +488,9 @@ class DriveNarrator(Widget):
     self._lane_nudge = LaneNudgePrompt()
     self._lane_nudge_mode = False  # sunnypilot lane change set to Nudge (AutoLaneChangeTimer 0)
     self._captions = True  # False while the stock sunnypilot onroad view is showing (voice only)
-    self._seed_defaults()
-
-  def _seed_defaults(self) -> None:
-    """Turn the narration on out of the box, once: only keys never set are seeded, so a user's own choice is kept.
-    Every key here is registered in common/params_keys.h."""
-    defaults = {"DriveNarration": b"1", "DriveNarrationVoice": b"1", "DriveNarrationGreeting": b"1",
-                "DriveNarrationTime": b"1", "DriveNarrationVolume": b"80", "DriveNarrationVoiceId": b"0",
-                "DriveNarrationGreetName": b"0", "DriveNarrationNameId": b"0"}
-    try:
-      params = ui_state.params
-      for key, value in defaults.items():
-        if params.get(key) is None:
-          params.put(key, value)
-    except Exception:
-      cloudlog.exception("narrator: couldn't seed narration defaults")
+    self._msg_on: dict[Msg, bool] = dict.fromkeys(Msg, True)  # per-category on/off, read from params each second
+    self._lane_nudge_on = True
+    self._mode_on = True
 
   def update_voice_only(self) -> None:
     """Run the narrator without drawing captions: the onroad view is hidden (stock sunnypilot view showing),
@@ -696,7 +699,7 @@ class DriveNarrator(Widget):
     if not self.on_freeway():
       state = LaneNudgePrompt.OFF  # a turn, not a lane change; re-armed, so getting onto the freeway with it on says it
     busy = now < self._speaking_until + TIME_AFTER_LINE_S
-    if self._lane_nudge.update(state, now, busy) and self._voice and self._lane_nudge_mode:
+    if self._lane_nudge.update(state, now, busy) and self._lane_nudge_on and self._voice and self._lane_nudge_mode:
       self._say([LANE_READY, LANE_NUDGE])
       self._time_caption, self._time_caption_until = LANE_CAPTION, now + LANE_CAPTION_S
 
@@ -729,7 +732,7 @@ class DriveNarrator(Widget):
       return
     exp = self._experimental()
     was, self._was_experimental = self._was_experimental, exp
-    if was is not None and was != exp and self._voice and (self._greeted or not self._greeting):
+    if was is not None and was != exp and self._mode_on and self._voice and (self._greeted or not self._greeting):
       self._say([EXPERIMENTAL_ON if exp else EXPERIMENTAL_OFF])
       self._time_caption, self._time_caption_until = ("Experimental", "On" if exp else "Off"), now + CHESTNUT_CAPTION_S
 
@@ -783,6 +786,9 @@ class DriveNarrator(Widget):
       self._voice = params.get_bool("DriveNarrationVoice")
       self._greeting = params.get_bool("DriveNarrationGreeting")
       self._time_on = params.get_bool("DriveNarrationTime")
+      self._lane_nudge_on = params.get_bool("DriveNarrationLaneNudge")
+      self._mode_on = params.get_bool("DriveNarrationMode")
+      self._msg_on = {msg: params.get_bool(param) for msg, param in MSG_PARAM.items()}
       self._lane_nudge_mode = int(params.get("AutoLaneChangeTimer", return_default=True) or 0) == 0
       self._volume = int(params.get("DriveNarrationVolume", return_default=True) or 80)
       voice_id = int(params.get("DriveNarrationVoiceId", return_default=True) or 0)
@@ -808,6 +814,9 @@ class DriveNarrator(Widget):
     self._update_lane_nudge(now)
     # stay out from under openpilot's own alerts
     if sm['selfdriveState'].alertSize != log.SelfdriveState.AlertSize.none:
+      msg = Msg.NONE
+    # a category turned off in settings is dropped entirely (not spoken, not shown)
+    if msg != Msg.NONE and not self._msg_on.get(msg, True):
       msg = Msg.NONE
 
     time_up = (self._time_caption is not None and now < self._time_caption_until and
