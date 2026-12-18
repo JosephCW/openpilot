@@ -81,6 +81,8 @@ class UIState(UIStateSP):
         "vehicleParameters",
         "testJoystick",
         "rawAudioData",
+        "customReservedRawData1",  # drive narration: Honda TSR stop signs (honda_objectd)
+        "customReservedRawData2",  # drive narration: YOLO stop signs (stopsignd), if running
       ] + self.sm_services_ext
     )
 
@@ -152,6 +154,10 @@ class UIState(UIStateSP):
 
   def received_since_started(self, service: str) -> bool:
     return self.sm.recv_frame[service] > self._started_frame
+
+  @property
+  def started_frame(self) -> int:
+    return self._started_frame
 
   def update(self) -> None:
     self.prime_state.start()  # start thread after manager forks ui

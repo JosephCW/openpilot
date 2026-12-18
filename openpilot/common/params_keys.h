@@ -37,6 +37,16 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DoReboot", {CLEAR_ON_MANAGER_START, BOOL}},
     {"DoShutdown", {CLEAR_ON_MANAGER_START, BOOL}},
     {"DoUninstall", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"DriveNarration", {PERSISTENT | BACKUP, BOOL}},                 // drive narration: master on/off (seeded on first UI start)
+    {"DriveNarrationVoice", {PERSISTENT | BACKUP, BOOL}},            // speak the captions aloud
+    {"DriveNarrationGreeting", {PERSISTENT | BACKUP, BOOL}},         // time-of-day greeting at engage
+    {"DriveNarrationTime", {PERSISTENT | BACKUP, BOOL}},             // say the time on the quarter hour
+    {"DriveNarrationGreetName", {PERSISTENT | BACKUP, BOOL}},        // greet by name
+    {"DriveNarrationName", {PERSISTENT | BACKUP, STRING}},           // the name typed on the device
+    {"DriveNarrationNameId", {PERSISTENT | BACKUP, INT}},            // or a name picked from narration_text.NAMES
+    {"DriveNarrationVolume", {PERSISTENT | BACKUP, INT}},            // narration level, 0-100 (default seeded to 80)
+    {"DriveNarrationVoiceId", {PERSISTENT | BACKUP, INT}},           // which voice, index into narration_text.VOICES
+    {"DriveNarrationSay", {CLEAR_ON_MANAGER_START, STRING}},         // UI -> soundd: the current line to speak (JSON)
     {"DriverTooDistracted", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"DriverLockoutCount", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, INT, "0"}},
     {"AlphaLongitudinalEnabled", {PERSISTENT | DEVELOPMENT_ONLY | BACKUP, BOOL}},

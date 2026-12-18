@@ -1,3 +1,4 @@
+import json
 import math
 import numpy as np
 import time
@@ -7,6 +8,7 @@ import wave
 from openpilot.cereal import log, messaging, custom
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
@@ -15,6 +17,9 @@ from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
 
 from openpilot.sunnypilot.selfdrive.ui.quiet_mode import QuietMode
+from openpilot.selfdrive.ui.audio_routing import NarrationPlayer, narration_gain
+
+NARRATION_SAY_PARAM = "DriveNarrationSay"
 
 SAMPLE_RATE = 48000
 SAMPLE_BUFFER = 4096 # (approx 100ms)
@@ -93,6 +98,10 @@ class Soundd(QuietMode):
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
 
+    # drive narration: spoken captions written by the UI to the DriveNarrationSay param, mixed in below the alerts
+    self.narration = NarrationPlayer(SAMPLE_RATE)
+    self.narration_params = Params()
+
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
 
@@ -138,7 +147,12 @@ class Soundd(QuietMode):
   def callback(self, data_out: np.ndarray, frames: int, time, status) -> None:
     if status:
       cloudlog.warning(f"soundd stream over/underflow: {status}")
-    data_out[:frames, 0] = self.get_sound_data(frames)
+    mixed = self.get_sound_data(frames)
+    # drive narration is mixed in only when no alert is sounding, so a spoken caption never covers an alert
+    if self.current_alert == AudibleAlert.none and self.narration.playing:
+      vol = self.narration.volume if self.narration.volume is not None else 100
+      mixed = np.clip(mixed + self.narration.read(frames) * narration_gain(vol), -1.0, 1.0)
+    data_out[:frames, 0] = mixed
 
   def update_alert(self, new_alert):
     current_alert_played_once = self.current_alert == AudibleAlert.none or self.current_sound_frame >= len(self.loaded_sounds[self.current_alert])
@@ -203,6 +217,17 @@ class Soundd(QuietMode):
             self.current_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
 
         self.get_audible_alert(sm)
+
+        # drive narration: pick up the latest spoken caption the UI wrote, and drop it the moment an alert sounds
+        if self.current_alert != AudibleAlert.none:
+          self.narration.stop()
+        else:
+          try:
+            raw = self.narration_params.get(NARRATION_SAY_PARAM)
+            if raw:
+              self.narration.handle_request(json.loads(raw), now=time.monotonic())
+          except (ValueError, TypeError):
+            pass
 
         # Ramp up immediate warning sounds over 4s
         if self.current_alert in RAMP_ALERTS:
